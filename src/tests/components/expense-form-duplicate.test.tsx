@@ -349,3 +349,40 @@ describe("ExpenseForm 'no contar'", () => {
     expect((mocks.createExpense.mock.calls[0][0] as FormData).get("excluded")).toBe("false");
   });
 });
+
+describe("ExpenseForm long notes", () => {
+  it("still saves a movement whose notes are a long pasted report", async () => {
+    mocks.updateExpense.mockResolvedValue({ success: true });
+    const report = Array.from({ length: 40 }, (_, i) => `Línea ${i + 1} del informe IBKR: lote, precio y comisión`).join("\n"); // ~2.200 characters
+    render(
+      <ExpenseForm
+        categories={categories}
+        expense={{
+          id: "e1",
+          user_id: "u",
+          category_id: "cat-food",
+          account_id: "acc-1",
+          amount: 150,
+          concept: "Venta DRAM",
+          expense_date: "2026-11-16",
+          payment_method: "bank",
+          transfer_pair_id: null,
+          is_recurring: false,
+          notes: report,
+          excluded: true,
+          created_at: "2026-11-16T10:00:00Z",
+          updated_at: "2026-11-16T10:00:00Z",
+        }}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("switch", { name: "No contar en los totales" }));
+    await userEvent.click(screen.getByRole("button", { name: "Actualizar" }));
+
+    await waitFor(() => expect(mocks.updateExpense).toHaveBeenCalledTimes(1));
+    const data = mocks.updateExpense.mock.calls[0][1] as FormData;
+    expect(data.get("excluded")).toBe("false");
+    // Exactly as it was: not cut, not reworded.
+    expect(data.get("notes")).toBe(report);
+  });
+});

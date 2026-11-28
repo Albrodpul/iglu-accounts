@@ -440,6 +440,17 @@ export function ExpenseForm({ categories, expense, onSuccess, onDelete, onDuplic
         </div>
       )}
 
+      {/* Before the notes: a long pasted note must never push it out of reach. */}
+      {!isTransfer && (
+        <div className="flex items-center justify-between gap-4 rounded-lg border border-border/60 px-3 py-2.5 md:col-span-2">
+          <div className="min-w-0">
+            <p id="excluded-label" className="text-sm font-medium">No contar en los totales</p>
+            <p className="text-xs text-muted-foreground">Sigue en el diario, pero no suma en totales, resúmenes ni saldos.</p>
+          </div>
+          <ToggleSwitch enabled={excluded} onToggle={() => setExcluded((v) => !v)} aria-labelledby="excluded-label" />
+        </div>
+      )}
+
       <div className="space-y-2 md:col-span-2">
         {notesOpen ? (
           <>
@@ -482,15 +493,6 @@ export function ExpenseForm({ categories, expense, onSuccess, onDelete, onDuplic
         )}
       </div>
 
-      {!isTransfer && (
-        <div className="flex items-center justify-between gap-4 rounded-lg border border-border/60 px-3 py-2.5 md:col-span-2">
-          <div className="min-w-0">
-            <p id="excluded-label" className="text-sm font-medium">No contar en los totales</p>
-            <p className="text-xs text-muted-foreground">Sigue en el diario, pero no suma en totales, resúmenes ni saldos.</p>
-          </div>
-          <ToggleSwitch enabled={excluded} onToggle={() => setExcluded((v) => !v)} aria-labelledby="excluded-label" />
-        </div>
-      )}
 
       {error && (
         <p role="alert" className="rounded-lg bg-expense/10 p-2 text-sm text-expense md:col-span-2">{error}</p>

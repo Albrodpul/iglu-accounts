@@ -1,7 +1,11 @@
 import { z } from "zod";
 
-/** `notes` is a TEXT column, so this cap is a UI guardrail, not a storage limit. */
-export const NOTES_MAX_LENGTH = 2000;
+/**
+ * `notes` is a TEXT column, so this cap is a guardrail, not a storage limit. It
+ * leaves room for pasted broker reports (several thousand characters): at 2,000
+ * those movements could no longer be saved at all, not even to change a switch.
+ */
+export const NOTES_MAX_LENGTH = 20000;
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;

@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, Loader2, Pencil, Plus, Search, Trash2, XCi
 import { checkPriceSource } from "@/actions/investments";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Amount, usePrivacy } from "@/components/ui/amount";
 import { AmountInput } from "@/components/ui/amount-input";
@@ -15,6 +16,7 @@ import { formatCurrency, formatDate, formatDecimal, formatPercent } from "@/lib/
 import { daysAgo, toLocalISODate } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { contributionReturns } from "@/lib/investments";
+import { NOTES_MAX_LENGTH } from "@/lib/validators/expense";
 import type { InvestmentContribution, InvestmentFundWithType } from "@/types";
 
 const footerClass =
@@ -148,7 +150,7 @@ export function PriceSourceFields({ defaultIsin, defaultTicker }: { defaultIsin:
 /** Notes folded behind "+ Añadir nota" until wanted (open when there already is one). */
 function FoldedNotes({ id, defaultValue }: { id: string; defaultValue: string }) {
   const [open, setOpen] = useState(Boolean(defaultValue));
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   if (!open) {
     return (
       <button
@@ -167,7 +169,16 @@ function FoldedNotes({ id, defaultValue }: { id: string; defaultValue: string })
   return (
     <div className="space-y-2">
       <Label htmlFor={id}>Notas (opcional)</Label>
-      <Input id={id} ref={inputRef} name="notes" defaultValue={defaultValue} />
+      <Textarea
+        id={id}
+        ref={inputRef}
+        name="notes"
+        defaultValue={defaultValue}
+        maxLength={NOTES_MAX_LENGTH}
+        placeholder="Detalles adicionales..."
+        rows={2}
+        className="max-h-60 min-h-20"
+      />
     </div>
   );
 }

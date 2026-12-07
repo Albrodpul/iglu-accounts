@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useTransition } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { deleteExpense, searchExpenses } from "@/actions/expenses";
@@ -33,8 +33,26 @@ export function GlobalSearch({ open, onOpenChange, categories = [], hasInvestmen
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ExpenseWithCategory[]>([]);
   const [searched, setSearched] = useState(false);
-  const [isPending, startTransition] = useTransition();
+  const [isPending, setIsPending] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Each search gets a number; only the latest one may write its results, so a
+  // slow answer to an older query never replaces what matches the box now.
+  const requestRef = useRef(0);
+
+  async function runSearch(value: string) {
+    const id = ++requestRef.current;
+    setIsPending(true);
+    try {
+      const data = await searchExpenses(value);
+      if (id !== requestRef.current) return;
+      setResults(data);
+      setSearched(true);
+    } catch {
+      if (id === requestRef.current) toast.error("No se pudo buscar. Inténtalo de nuevo.");
+    } finally {
+      if (id === requestRef.current) setIsPending(false);
+    }
+  }
 
   function handleChange(value: string) {
     setQuery(value);
@@ -42,18 +60,14 @@ export function GlobalSearch({ open, onOpenChange, categories = [], hasInvestmen
     if (debounceRef.current) clearTimeout(debounceRef.current);
 
     if (!value.trim()) {
+      requestRef.current++;
+      setIsPending(false);
       setResults([]);
       setSearched(false);
       return;
     }
 
-    debounceRef.current = setTimeout(() => {
-      startTransition(async () => {
-        const data = await searchExpenses(value);
-        setResults(data);
-        setSearched(true);
-      });
-    }, 300);
+    debounceRef.current = setTimeout(() => runSearch(value), 300);
   }
 
   /** After editing or deleting a result: reflect it here and on the page behind. */
@@ -62,9 +76,7 @@ export function GlobalSearch({ open, onOpenChange, categories = [], hasInvestmen
     router.refresh();
     const current = query;
     if (!current.trim()) return;
-    startTransition(async () => {
-      setResults(await searchExpenses(current));
-    });
+    runSearch(current);
   }
 
   async function handleDelete(expense: ExpenseWithCategory) {
@@ -77,6 +89,9 @@ export function GlobalSearch({ open, onOpenChange, categories = [], hasInvestmen
 
   function handleClose(v: boolean) {
     if (!v) {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      requestRef.current++;
+      setIsPending(false);
       setQuery("");
       setResults([]);
       setSearched(false);
@@ -112,7 +127,7 @@ export function GlobalSearch({ open, onOpenChange, categories = [], hasInvestmen
         </div>
 
         <DialogBody className="px-5 pt-0 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-          {isPending && (
+          {isPending && results.length === 0 && (
             <p className="py-6 text-center text-sm text-muted-foreground">Buscando...</p>
           )}
 
@@ -122,8 +137,8 @@ export function GlobalSearch({ open, onOpenChange, categories = [], hasInvestmen
             </p>
           )}
 
-          {!isPending && results.length > 0 && (
-            <div className="space-y-1">
+          {results.length > 0 && (
+            <div aria-busy={isPending} className={`space-y-1 transition-opacity ${isPending ? "opacity-60" : ""}`}>
               {results.map((expense) => (
                 <button
                   key={expense.id}
@@ -161,7 +176,7 @@ export function GlobalSearch({ open, onOpenChange, categories = [], hasInvestmen
             </div>
           )}
 
-          {!isPending && !searched && (
+          {!isPending && !searched && results.length === 0 && (
             <p className="py-6 text-center text-sm text-muted-foreground">
 Busca en todo el historial por concepto o por importe. Toca un resultado para editarlo.
             </p>

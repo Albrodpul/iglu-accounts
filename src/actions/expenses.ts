@@ -103,6 +103,9 @@ export async function getEntryHints(): Promise<EntryHints> {
       concept: r.concept,
       category_id: r.category_id,
       amount: r.amount,
+      expense_date: r.expense_date,
+      payment_method: r.payment_method,
+      notes: r.notes,
       categoryName: r.category?.name ?? null,
     }))
   );
@@ -415,15 +418,24 @@ function revalidateMovementPages() {
 export async function getAvailablePeriods() {
   const accountId = await getSelectedAccountId();
   const db = await getDb();
-  const data = await db.expenses.findAllDates(accountId);
 
+  const rpcRows = await db.expenses.findAvailablePeriodsRpc(accountId);
   const periods = new Map<number, Set<number>>();
-  for (const row of data) {
-    const d = new Date(row.expense_date);
-    const y = d.getFullYear();
-    const m = d.getMonth() + 1;
-    if (!periods.has(y)) periods.set(y, new Set());
-    periods.get(y)!.add(m);
+
+  if (rpcRows) {
+    for (const row of rpcRows) {
+      if (!periods.has(row.year)) periods.set(row.year, new Set());
+      periods.get(row.year)!.add(row.month);
+    }
+  } else {
+    const data = await db.expenses.findAllDates(accountId);
+    for (const row of data) {
+      const d = new Date(row.expense_date);
+      const y = d.getFullYear();
+      const m = d.getMonth() + 1;
+      if (!periods.has(y)) periods.set(y, new Set());
+      periods.get(y)!.add(m);
+    }
   }
 
   const result: { year: number; months: number[] }[] = [];
@@ -437,6 +449,24 @@ export async function getAvailablePeriods() {
 export async function getAllTimeBalance(debtCategoryId?: string | null) {
   const accountId = await getSelectedAccountId();
   const db = await getDb();
+
+  const rpcRows = await db.expenses.findBalanceSummaryRpc(accountId, debtCategoryId);
+  if (rpcRows) {
+    let total = 0;
+    let bankTotal = 0;
+    let cashTotal = 0;
+    const years = rpcRows
+      .slice()
+      .sort((a, b) => a.year - b.year)
+      .map((row) => {
+        total += row.neto;
+        bankTotal += row.bank_total;
+        cashTotal += row.cash_total;
+        return { year: row.year, neto: row.neto };
+      });
+    return { total, bankTotal, cashTotal, years };
+  }
+
   const data = await db.expenses.findAllAmounts(accountId);
 
   const byYear = new Map<number, number>();

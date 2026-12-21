@@ -5,6 +5,7 @@ import { DiscreteModeProvider } from "@/contexts/discrete-mode";
 import { ThemeProvider } from "@/contexts/theme";
 import { getAccounts, getSelectedAccountId, setSelectedAccount, getUserDisplayName, getDiscreteMode } from "@/actions/accounts";
 import { getCategories } from "@/actions/categories";
+import { isAiConfigured } from "@/lib/ai/gemini";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const [accounts, selectedAccountId, userName, discreteMode] = await Promise.all([
@@ -36,6 +37,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           currentAccountId={effectiveAccountId}
           categories={categories}
           hasInvestments={currentAccount?.has_investments ?? false}
+          aiEnabled={isAiConfigured()}
         />
         <main className="pt-14 pb-28 md:ml-56 md:pb-10">
           <div className="mx-auto w-full max-w-6xl px-4 pt-4 md:px-8 md:pt-8">

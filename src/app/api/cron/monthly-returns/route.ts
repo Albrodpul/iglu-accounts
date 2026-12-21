@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServiceDb } from "@/lib/db/service";
+import { notifyCronFailure } from "@/lib/cron-alerts";
 
 export async function GET(request: Request) {
   const authHeader = request.headers.get("authorization");
@@ -56,10 +57,20 @@ export async function GET(request: Request) {
     }
 
     const saved = results.filter((r) => r.ok).length;
+    const failed = results.filter((r) => !r.ok && r.reason !== "no_funds");
+    if (failed.length > 0) {
+      await notifyCronFailure(
+        db,
+        "monthly-returns",
+        `Falló el cierre mensual de ${failed.length} cuenta(s): ${failed[0].reason ?? "error"}`,
+      );
+    }
     return NextResponse.json({ year, month, saved, accounts: results });
   } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    await notifyCronFailure(db, "monthly-returns", message);
     return NextResponse.json(
-      { error: `Unexpected: ${err instanceof Error ? err.message : String(err)}` },
+      { error: `Unexpected: ${message}` },
       { status: 500 },
     );
   }

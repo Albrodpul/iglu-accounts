@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServiceDb } from "@/lib/db/service";
 import { getScheduledDay, getExpenseDay, recurringIdsFromNotes, recurringMarker } from "@/lib/recurring";
 import { sendPushToMany, formatRecurringPushBody, formatWeeklySummaryBody } from "@/lib/web-push";
+import { findStaleFunds, notifyCronFailure, notifyStalePrices } from "@/lib/cron-alerts";
 
 const MONTHS_ES = [
   "enero", "febrero", "marzo", "abril", "mayo", "junio",
@@ -73,6 +74,7 @@ export async function GET(request: Request) {
       if (toInsert.length > 0) {
         const { error: insertError } = await db.expenses.createMany(toInsert);
         if (insertError) {
+          await notifyCronFailure(db, "recurring", `Error insertando recurrentes: ${insertError}`);
           return NextResponse.json({ error: `Insert: ${insertError}` }, { status: 500 });
         }
         inserted = toInsert.length;
@@ -208,15 +210,30 @@ export async function GET(request: Request) {
       }
     }
 
+    // ─── 3. Daily check for stale investment prices ───
+    let staleAlertSent = 0;
+    try {
+      const navFunds = await db.investments.findFundsForNav();
+      const stale = findStaleFunds(navFunds, now);
+      if (stale.length > 0) {
+        staleAlertSent = await notifyStalePrices(db, stale);
+      }
+    } catch {
+      // Stale-price check must never fail the recurring cron
+    }
+
     return NextResponse.json({
       message: `Processed for ${monthStr}-${String(today).padStart(2, "0")}`,
       inserted,
       notified,
       weeklySent,
+      staleAlertSent,
     });
   } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    await notifyCronFailure(getServiceDb(), "recurring", message);
     return NextResponse.json(
-      { error: `Unexpected: ${err instanceof Error ? err.message : String(err)}` },
+      { error: `Unexpected: ${message}` },
       { status: 500 },
     );
   }

@@ -19,7 +19,13 @@ import { SAVE_FAILED_MESSAGE } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import { daysAgo, toLocalISODate } from "@/lib/dates";
 import { haptic } from "@/lib/haptics";
-import type { ConceptHint, EntryHints } from "@/lib/entry-hints";
+import {
+  filterConceptHints,
+  matchConceptCategory,
+  scoreCategoriesForAmount,
+  type ConceptHint,
+  type EntryHints,
+} from "@/lib/entry-hints";
 import Link from "next/link";
 import { Banknote, Copy, Landmark, Loader2, Plus, Repeat, Trash2 } from "lucide-react";
 import { NOTES_MAX_LENGTH } from "@/lib/validators/expense";
@@ -70,16 +76,33 @@ function detectTransferDirection(expense: Expense | undefined): "bank_to_cash" |
   return expense.payment_method === "bank" ? "cash_to_bank" : "bank_to_cash";
 }
 
+/**
+ * Short-lived client cache for entry hints so opening the movement dialog shows
+ * quick chips immediately without layout shift. Keyed by the account's category
+ * list so switching accounts never shows stale hints.
+ */
+const HINTS_CACHE_TTL_MS = 60_000;
+let hintsCache: { key: string; data: EntryHints; at: number } | null = null;
+
+function hintsCacheKey(categories: Category[]): string {
+  return categories.map((c) => c.id).sort().join(",");
+}
+
 export function ExpenseForm({ categories, expense, onSuccess, onDelete, onDuplicate, prefill, amountInputRef, hasInvestments = false }: Props) {
   // Initial values come from the edited movement or, when duplicating, its source.
   const source = expense ?? prefill;
+  const cacheKey = hintsCacheKey(categories);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [type, setType] = useState<ExpenseType>(() => detectExpenseType(source, categories));
   const [paymentMethod, setPaymentMethod] = useState<"bank" | "cash">(source?.payment_method || "bank");
+  const paymentMethodManual = useRef(Boolean(source?.payment_method));
   const [transferDirection, setTransferDirection] = useState<"bank_to_cash" | "cash_to_bank">(() => detectTransferDirection(source));
   const [formKey, setFormKey] = useState(0);
   const [suggestedCat, setSuggestedCat] = useState<string | null>(null);
+  const [typedAmount, setTypedAmount] = useState<number | null>(() =>
+    source ? Math.abs(source.amount) : null
+  );
   // The fixed-movement tag stays out of sight: kept when editing, never copied to a duplicate.
   const storedNotes = splitRecurringNotes(source?.notes);
   const recurringTag = expense ? storedNotes.marker : null;
@@ -91,7 +114,11 @@ export function ExpenseForm({ categories, expense, onSuccess, onDelete, onDuplic
   // Only an edit keeps it: a duplicate is a new movement, and new ones count.
   const [excluded, setExcluded] = useState(Boolean(expense?.excluded));
   const [date, setDate] = useState(() => expense?.expense_date || toLocalISODate());
-  const [hints, setHints] = useState<EntryHints | null>(null);
+  const [hints, setHints] = useState<EntryHints | null>(() =>
+    !expense && process.env.NODE_ENV !== "test" && hintsCache && hintsCache.key === cacheKey
+      ? hintsCache.data
+      : null
+  );
   const [categoryId, setCategoryId] = useState(() => {
     if (source?.category_id) return source.category_id;
     const pickable = categories.filter(isSelectableCategory);
@@ -112,16 +139,27 @@ export function ExpenseForm({ categories, expense, onSuccess, onDelete, onDuplic
   // Quick-entry hints (frequent concepts, category usage) — new movements only.
   useEffect(() => {
     if (expense) return;
+    if (
+      process.env.NODE_ENV !== "test" &&
+      hintsCache &&
+      hintsCache.key === cacheKey &&
+      Date.now() - hintsCache.at < HINTS_CACHE_TTL_MS
+    ) {
+      return;
+    }
     let cancelled = false;
     getEntryHints()
       .then((h) => {
-        if (!cancelled) setHints(h);
+        if (!cancelled) {
+          hintsCache = { key: cacheKey, data: h, at: Date.now() };
+          setHints(h);
+        }
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [expense]);
+  }, [expense, cacheKey]);
   const isTransfer = type === "transfer";
   const showCategory = type === "expense";
   const showPaymentMethod = hasInvestments && (type === "income" || type === "expense");
@@ -203,17 +241,20 @@ export function ExpenseForm({ categories, expense, onSuccess, onDelete, onDuplic
           transfer: "Traspaso",
         };
         toast.success(expense ? "Movimiento actualizado" : `${labels[type]} añadido`);
+        hintsCache = null;
         haptic();
         if (keepOpenRef.current && !expense) {
           setFormKey((k) => k + 1);
           setCategoryId("");
           setSuggestedCat(null);
+          setTypedAmount(null);
           setNotes("");
           setNotesOpen(false);
           setExcluded(false);
           setConcept("");
           setDate(toLocalISODate());
           categoryManual.current = false;
+          paymentMethodManual.current = false;
           keepOpenRef.current = false;
         } else {
           if (!expense) formRef.current?.reset();
@@ -244,11 +285,23 @@ export function ExpenseForm({ categories, expense, onSuccess, onDelete, onDuplic
   const amountTone =
     type === "expense" ? "expense" : type === "income" ? "income" : type === "debt" ? "debt" : "neutral";
 
-  // Frequent concepts matching the current movement type (5 fit on a phone row).
+  // Frequent concepts tailored to type, selected category, and what is being typed.
   const conceptHints: ConceptHint[] =
     !expense && (type === "expense" || type === "income")
-      ? (hints?.concepts ?? []).filter((h) => h.kind === type).slice(0, 5)
+      ? filterConceptHints(hints?.concepts ?? [], {
+          kind: type,
+          categoryId: type === "expense" ? categoryId : undefined,
+          query: concept,
+          limit: 5,
+        })
       : [];
+
+  // Re-rank category chips when the user types an amount first.
+  const effectiveCategoryUsage = scoreCategoriesForAmount(
+    hints?.categoryUsage,
+    hints?.categoryAmountProfiles,
+    typedAmount,
+  );
 
   function applyConceptHint(hint: ConceptHint) {
     setConcept(hint.concept);
@@ -257,8 +310,22 @@ export function ExpenseForm({ categories, expense, onSuccess, onDelete, onDuplic
       setSuggestedCat(null);
       setCategoryId(hint.category_id);
     }
+    if (showPaymentMethod && hint.payment_method && !paymentMethodManual.current) {
+      setPaymentMethod(hint.payment_method);
+    }
     // Next thing to fill is almost always the amount.
     if (!amountRef.current?.value) amountRef.current?.focus();
+  }
+
+  function handleConceptChange(nextValue: string) {
+    setConcept(nextValue);
+    if (expense || type !== "expense" || categoryManual.current) return;
+    const match = matchConceptCategory(hints?.concepts ?? [], nextValue);
+    if (match && selectableCategories.some((c) => c.id === match.category_id)) {
+      const cat = selectableCategories.find((c) => c.id === match.category_id);
+      setCategoryId(match.category_id);
+      setSuggestedCat(cat?.name ?? null);
+    }
   }
 
   const submitLabel = isTransfer ? "Añadir traspaso" : type === "income" ? "Añadir ingreso" : type === "debt" ? "Añadir deuda" : "Añadir gasto";
@@ -323,12 +390,16 @@ export function ExpenseForm({ categories, expense, onSuccess, onDelete, onDuplic
           ref={amountRef}
           tone={amountTone}
           size="lg"
+          onValueChange={setTypedAmount}
         />
         {showPaymentMethod && (
           <SegmentedControl
             aria-label="Método de pago"
             value={paymentMethod}
-            onChange={setPaymentMethod}
+            onChange={(next) => {
+              paymentMethodManual.current = true;
+              setPaymentMethod(next);
+            }}
             options={[
               { value: "bank", label: "Banco", icon: Landmark },
               { value: "cash", label: "Efectivo", icon: Banknote },
@@ -379,7 +450,7 @@ export function ExpenseForm({ categories, expense, onSuccess, onDelete, onDuplic
           id="concept"
           name="concept"
           value={concept}
-          onChange={(e) => setConcept(e.target.value)}
+          onChange={(e) => handleConceptChange(e.target.value)}
           placeholder={CONCEPT_EXAMPLES[type]}
           className="h-12 md:h-10"
           autoCapitalize="sentences"
@@ -424,7 +495,7 @@ export function ExpenseForm({ categories, expense, onSuccess, onDelete, onDuplic
           <div aria-labelledby="category-label" role="group">
             <CategoryPicker
               categories={selectableCategories}
-              usage={hints?.categoryUsage}
+              usage={effectiveCategoryUsage}
               value={categoryId}
               inline={7}
               onChange={(id) => {

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildEntryHints, type HintSourceRow } from "@/lib/entry-hints";
+import {
+  buildEntryHints,
+  filterConceptHints,
+  matchConceptCategory,
+  scoreCategoriesForAmount,
+  type HintSourceRow,
+} from "@/lib/entry-hints";
 
 const row = (concept: string | null, category_id: string, amount: number, categoryName = "Comida"): HintSourceRow => ({
   concept,
@@ -46,5 +52,61 @@ describe("buildEntryHints", () => {
     ]);
     expect(concepts).toEqual([]);
     expect(categoryUsage).toEqual({ food: 2 });
+  });
+
+  it("skips cron-generated recurring expenses so fixed bills don't crowd quick picks", () => {
+    const { concepts, categoryUsage } = buildEntryHints([
+      { ...row("Hipoteca", "mortgage", -800, "Hipoteca"), notes: "auto:recurring:r1" },
+      { ...row("Hipoteca", "mortgage", -800, "Hipoteca"), notes: "auto:recurring:r1" },
+      { ...row("Mercadona", "food", -40), payment_method: "bank" },
+      { ...row("Mercadona", "food", -35), payment_method: "bank" },
+    ]);
+    expect(concepts.map((c) => c.concept)).toEqual(["Mercadona"]);
+    expect(concepts[0].payment_method).toBe("bank");
+    expect(categoryUsage.mortgage).toBeUndefined();
+  });
+
+  it("weights recent movements higher than old ones", () => {
+    const now = new Date("2026-12-21T12:00:00Z");
+    const { categoryUsage } = buildEntryHints(
+      [
+        { ...row("Café", "cafe", -2), expense_date: "2026-12-20" },
+        { ...row("Café", "cafe", -2), expense_date: "2026-12-19" },
+        { ...row("Vuelo", "travel", -200), expense_date: "2026-06-01" },
+        { ...row("Vuelo", "travel", -200), expense_date: "2026-06-02" },
+        { ...row("Vuelo", "travel", -200), expense_date: "2026-06-03" },
+      ],
+      12,
+      now,
+    );
+    expect(categoryUsage.cafe).toBeGreaterThan(categoryUsage.travel);
+  });
+
+  it("boosts categories whose historical median matches the typed amount", () => {
+    const { categoryUsage, categoryAmountProfiles } = buildEntryHints([
+      row("Café", "cafe", -2.2),
+      row("Café", "cafe", -2.5),
+      row("Mercadona", "super", -60),
+      row("Mercadona", "super", -65),
+      row("Mercadona", "super", -70),
+    ]);
+    const scored = scoreCategoriesForAmount(categoryUsage, categoryAmountProfiles, 2.4)!;
+    expect(scored.cafe).toBeGreaterThan(scored.super);
+  });
+
+  it("filters concept chips by selected category or typed query and matches category live", () => {
+    const concepts = [
+      { concept: "Mercadona", category_id: "food", kind: "expense" as const, count: 5 },
+      { concept: "Repsol", category_id: "car", kind: "expense" as const, count: 3 },
+      { concept: "Parking", category_id: "car", kind: "expense" as const, count: 2 },
+    ];
+    expect(filterConceptHints(concepts, { kind: "expense", categoryId: "car" }).map((c) => c.concept)).toEqual([
+      "Repsol",
+      "Parking",
+    ]);
+    expect(filterConceptHints(concepts, { kind: "expense", query: "mer" }).map((c) => c.concept)).toEqual([
+      "Mercadona",
+    ]);
+    expect(matchConceptCategory(concepts, "rep")?.category_id).toBe("car");
   });
 });

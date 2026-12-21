@@ -151,6 +151,7 @@ export function createInvestmentsRepo(client: SupabaseClient) {
         .from("investment_funds")
         .select(`
           id,
+          name,
           account_id,
           isin,
           ticker,
@@ -163,6 +164,7 @@ export function createInvestmentsRepo(client: SupabaseClient) {
       if (error) throw error;
       return (data ?? []) as Array<{
         id: string;
+        name: string;
         account_id: string;
         isin: string | null;
         ticker: string | null;

@@ -110,6 +110,13 @@ export function createAccountsRepo(client: SupabaseClient) {
       return (data ?? []).map((m: { user_id: string }) => m.user_id);
     },
 
+    async getOwnerUserIds(accountId?: string) {
+      let q = client.from("account_members").select("user_id").eq("role", "owner");
+      if (accountId) q = q.eq("account_id", accountId);
+      const { data } = await q;
+      return Array.from(new Set((data ?? []).map((m: { user_id: string }) => m.user_id)));
+    },
+
     async getDataCounts(accountId: string) {
       const [expenses, recurring, categories, investments] = await Promise.all([
         client.from("expenses").select("id", { count: "exact", head: true }).eq("account_id", accountId),

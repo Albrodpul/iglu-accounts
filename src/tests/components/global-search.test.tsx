@@ -4,12 +4,14 @@ import type { ExpenseWithCategory } from "@/types";
 
 const mocks = vi.hoisted(() => ({
   searchExpenses: vi.fn(),
+  askFinanceQuestion: vi.fn(),
   toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
 }));
 
 vi.mock("sonner", () => ({ toast: mocks.toast }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/actions/expenses", () => ({ searchExpenses: mocks.searchExpenses, deleteExpense: vi.fn() }));
+vi.mock("@/actions/ai", () => ({ askFinanceQuestion: mocks.askFinanceQuestion }));
 vi.mock("@/components/expenses/movement-dialog", () => ({ MovementDialog: () => null }));
 
 import { GlobalSearch } from "@/components/expenses/global-search";
@@ -69,5 +71,26 @@ describe("global search", () => {
     expect(screen.getByText("Mercadona")).toBeInTheDocument();
     expect(screen.queryByText("Buscando...")).not.toBeInTheDocument();
     await act(async () => next.resolve([]));
+  });
+
+  it("shows the Preguntar tab when AI is enabled and renders structured answers", async () => {
+    mocks.askFinanceQuestion.mockResolvedValueOnce({
+      data: {
+        summary: "Este mes llevas 320 € en Comida.",
+        headline: { label: "Comida · diciembre 2026", amount: -320, tone: "expense" },
+      },
+    });
+    render(<GlobalSearch open onOpenChange={() => {}} aiEnabled />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Preguntar/i }));
+    fireEvent.change(screen.getByPlaceholderText(/Cuánto gastamos/i), {
+      target: { value: "¿Cuánto llevo en Comida?" },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Enviar pregunta" }));
+    });
+
+    expect(mocks.askFinanceQuestion).toHaveBeenCalledWith("¿Cuánto llevo en Comida?");
+    expect(screen.getByText("Este mes llevas 320 € en Comida.")).toBeInTheDocument();
   });
 });

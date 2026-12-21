@@ -85,6 +85,7 @@ type Props = {
   currentAccountId?: string | null;
   categories?: Category[];
   hasInvestments?: boolean;
+  aiEnabled?: boolean;
 };
 
 type NavIcon = React.ComponentType<{ className?: string }>;
@@ -162,7 +163,7 @@ function NavActionItem({
   );
 }
 
-export function Navbar({ accountName, accounts = [], currentAccountId = null, categories = [], hasInvestments = false }: Props) {
+export function Navbar({ accountName, accounts = [], currentAccountId = null, categories = [], hasInvestments = false, aiEnabled = false }: Props) {
   const showAccountSwitcher = accounts.length > 1;
   const [accountsOpen, setAccountsOpen] = useState(false);
   const pathname = usePathname();
@@ -561,7 +562,7 @@ export function Navbar({ accountName, accounts = [], currentAccountId = null, ca
       </Dialog>
 
       {/* Global search dialog */}
-      <GlobalSearch open={searchOpen} onOpenChange={setSearchOpen} categories={categories} hasInvestments={hasInvestments} />
+      <GlobalSearch open={searchOpen} onOpenChange={setSearchOpen} categories={categories} hasInvestments={hasInvestments} aiEnabled={aiEnabled} />
 
       <AccountSwitcher
         open={accountsOpen}

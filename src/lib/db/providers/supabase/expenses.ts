@@ -93,6 +93,27 @@ export function createExpensesRepo(client: SupabaseClient) {
       return data;
     },
 
+    /**
+     * Distinct (year, month) pairs via Postgres RPC. Falls back to `null` if
+     * migration 0026 hasn't been applied yet so callers can use `findAllDates`.
+     */
+    async findAvailablePeriodsRpc(accountId: string | null): Promise<{ year: number; month: number }[] | null> {
+      if (typeof client.rpc !== "function") return null;
+      const { data, error } = await client.rpc("get_available_periods", {
+        p_account_id: accountId,
+      });
+      if (error) {
+        // PGRST202 / 42883 = RPC not yet created in Supabase
+        const code = (error as { code?: string }).code;
+        if (code === "PGRST202" || code === "42883") return null;
+        throw error;
+      }
+      return (data ?? []).map((r: { year: number; month: number }) => ({
+        year: Number(r.year),
+        month: Number(r.month),
+      }));
+    },
+
     async findAllAmounts(accountId: string | null) {
       const { data, error } = await fetchAllRows<{
         expense_date: string;
@@ -111,6 +132,34 @@ export function createExpensesRepo(client: SupabaseClient) {
       });
       if (error) throw error;
       return data;
+    },
+
+    /**
+     * Per-year balance totals via Postgres RPC. Falls back to `null` if
+     * migration 0026 hasn't been applied yet so callers can use `findAllAmounts`.
+     */
+    async findBalanceSummaryRpc(
+      accountId: string | null,
+      debtCategoryId?: string | null,
+    ): Promise<{ year: number; neto: number; bank_total: number; cash_total: number }[] | null> {
+      if (typeof client.rpc !== "function") return null;
+      const { data, error } = await client.rpc("get_account_balance_summary", {
+        p_account_id: accountId,
+        p_debt_category_id: debtCategoryId ?? null,
+      });
+      if (error) {
+        const code = (error as { code?: string }).code;
+        if (code === "PGRST202" || code === "42883") return null;
+        throw error;
+      }
+      return (data ?? []).map(
+        (r: { year: number; neto: number; bank_total: number; cash_total: number }) => ({
+          year: Number(r.year),
+          neto: Number(r.neto),
+          bank_total: Number(r.bank_total),
+          cash_total: Number(r.cash_total),
+        }),
+      );
     },
 
     async findAmountsByDateRange(accountId: string | null, start: string, end: string) {
@@ -171,7 +220,7 @@ export function createExpensesRepo(client: SupabaseClient) {
     async findRecentForHints(accountId: string | null, limit: number) {
       let q = client
         .from("expenses")
-        .select("concept, category_id, amount, category:categories(name)")
+        .select("concept, category_id, amount, expense_date, payment_method, notes, category:categories(name)")
         .order("expense_date", { ascending: false })
         .order("created_at", { ascending: false })
         .limit(limit);
@@ -181,6 +230,9 @@ export function createExpensesRepo(client: SupabaseClient) {
         concept: string | null;
         category_id: string;
         amount: number;
+        expense_date: string | null;
+        payment_method: "bank" | "cash" | null;
+        notes: string | null;
         category: { name: string } | null;
       }[];
     },

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { deleteExpense, searchExpenses } from "@/actions/expenses";
 import { askFinanceQuestion } from "@/actions/ai";
 import { MovementDialog } from "./movement-dialog";
+import { NoteMatch } from "./note-match";
 import { formatDate } from "@/lib/format";
 import { Amount } from "@/components/ui/amount";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -206,7 +207,7 @@ export function GlobalSearch({
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <input
                 type="text"
-                placeholder="Concepto o importe"
+                placeholder="Concepto, nota o importe"
                 value={query}
                 onChange={(e) => handleChange(e.target.value)}
                 autoFocus
@@ -281,6 +282,7 @@ export function GlobalSearch({
                         <p className="text-xs text-muted-foreground">
                           {expense.category?.name} · {formatDate(expense.expense_date)}
                         </p>
+                        <NoteMatch expense={expense} query={query} />
                       </div>
 
                       <span className={`text-sm font-semibold tabular-nums shrink-0 ${amountColor(expense)}`}>
@@ -299,7 +301,7 @@ export function GlobalSearch({
 
               {!isPending && !searched && results.length === 0 && (
                 <p className="py-6 text-center text-sm text-muted-foreground">
-                  Busca en todo el historial por concepto o por importe. Toca un resultado para editarlo.
+                  Busca en todo el historial por concepto, nota o importe. Toca un resultado para editarlo.
                 </p>
               )}
             </>

@@ -1,5 +1,7 @@
+import { splitRecurringNotes } from "@/lib/recurring";
+
 /**
- * Lets the movement search box find amounts as well as concepts.
+ * Lets the movement search box find amounts as well as concepts and notes.
  *
  * A query that looks like a number ("80", "80,1", "80.19", "-99") becomes a
  * range over the absolute amount, as precise as what was typed:
@@ -26,11 +28,43 @@ export function amountInRange(amount: number, range: AmountRange): boolean {
   return abs >= range.min && abs < range.max;
 }
 
+type Searchable = { concept: string | null; amount: number; notes?: string | null };
+
 /** Client-side match used by lists that already hold their movements. */
-export function matchesSearch(expense: { concept: string | null; amount: number }, query: string): boolean {
-  const q = query.trim();
+export function matchesSearch(expense: Searchable, query: string): boolean {
+  const q = query.trim().toLowerCase();
   if (!q) return true;
-  if (expense.concept?.toLowerCase().includes(q.toLowerCase())) return true;
+  if (expense.concept?.toLowerCase().includes(q)) return true;
+  // A number doesn't look into the notes: pasted reports are full of figures,
+  // so "80" would bring up nearly all of them.
   const range = parseAmountQuery(q);
-  return range ? amountInRange(expense.amount, range) : false;
+  if (range) return amountInRange(expense.amount, range);
+  return splitRecurringNotes(expense.notes).text.toLowerCase().includes(q);
+}
+
+const SNIPPET_BEFORE = 30;
+const SNIPPET_AFTER = 70;
+
+/**
+ * The bit of the note around the match, to explain why a movement was found.
+ * `null` when the concept already explains it (or the query is a number).
+ */
+export function noteSnippet(
+  expense: Pick<Searchable, "concept" | "notes">,
+  query: string,
+): { before: string; match: string; after: string } | null {
+  const q = query.trim().toLowerCase();
+  if (!q || parseAmountQuery(q) || expense.concept?.toLowerCase().includes(q)) return null;
+  const { text } = splitRecurringNotes(expense.notes);
+  const at = text.toLowerCase().indexOf(q);
+  if (at < 0) return null;
+  const end = at + q.length;
+  const from = Math.max(0, at - SNIPPET_BEFORE);
+  const to = Math.min(text.length, end + SNIPPET_AFTER);
+  const oneLine = (s: string) => s.replace(/\s+/g, " ");
+  return {
+    before: (from > 0 ? "…" : "") + oneLine(text.slice(from, at)),
+    match: oneLine(text.slice(at, end)),
+    after: oneLine(text.slice(end, to)) + (to < text.length ? "…" : ""),
+  };
 }

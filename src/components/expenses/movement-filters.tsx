@@ -73,7 +73,7 @@ export function MovementFilters({
             type="text"
             inputMode="search"
             enterKeyHint="search"
-            placeholder="Buscar concepto o importe"
+            placeholder="Buscar concepto, nota o importe"
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             // 16px on phones: anything smaller makes iOS zoom the page on focus.

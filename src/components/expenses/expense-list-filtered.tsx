@@ -69,6 +69,7 @@ export function ExpenseListFiltered({ periodLabel, expenses, categories, initial
           stickyDayHeaders
           gestureHint
           backToStart
+          searchQuery={conceptFilter}
           collapseFuture={!hasFilters}
           expenses={filtered}
           categories={categories}

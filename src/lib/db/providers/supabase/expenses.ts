@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { parseAmountQuery } from "@/lib/amount-search";
 import { fetchAllRows } from "./fetch-all";
+import { movementSearchFilter } from "./search-filter";
 
 type ExpenseInsert = {
   excluded?: boolean;
@@ -14,23 +14,6 @@ type ExpenseInsert = {
   payment_method?: string;
   transfer_pair_id?: string;
 };
-
-/**
- * PostgREST `or` filter matching the concept or, when the query is a number,
- * the absolute amount. Returns null for plain-text queries (concept only).
- * Safe to interpolate: `parseAmountQuery` only accepts digits, a sign, one
- * decimal separator and "€", and the concept pattern is double-quoted.
- */
-function conceptOrAmountFilter(search: string): string | null {
-  const range = parseAmountQuery(search);
-  if (!range) return null;
-  const { min, max } = range;
-  return [
-    `concept.ilike."%${search.trim()}%"`,
-    `and(amount.gte.${min},amount.lt.${max})`,
-    `and(amount.lte.${-min},amount.gt.${-max})`,
-  ].join(",");
-}
 
 /** Ids per request in an `in` filter: they travel in the URL, which has a size cap. */
 const IN_CHUNK = 100;
@@ -194,10 +177,9 @@ export function createExpensesRepo(client: SupabaseClient) {
       let q = client
         .from("expenses")
         .select("*, category:categories(*)")
+        .or(movementSearchFilter(query))
         .order("expense_date", { ascending: false })
         .limit(50);
-      const amountFilter = conceptOrAmountFilter(query);
-      q = amountFilter ? q.or(amountFilter) : q.ilike("concept", `%${query}%`);
       if (accountId) q = q.eq("account_id", accountId);
       const { data, error } = await q;
       if (error) throw error;
@@ -315,10 +297,7 @@ export function createExpensesRepo(client: SupabaseClient) {
         .order("expense_date", { ascending })
         .range(from, to);
       if (accountId) q = q.eq("account_id", accountId);
-      if (search) {
-        const amountFilter = conceptOrAmountFilter(search);
-        q = amountFilter ? q.or(amountFilter) : q.ilike("concept", `%${search}%`);
-      }
+      if (search) q = q.or(movementSearchFilter(search));
       if (categoryId) q = q.eq("category_id", categoryId);
       if (until) q = q.lte("expense_date", until);
 
@@ -334,10 +313,7 @@ export function createExpensesRepo(client: SupabaseClient) {
       const { data, error } = await fetchAllRows<{ amount: number; category_id: string | null; excluded: boolean }>((from, to) => {
         let q = client.from("expenses").select("amount, category_id, excluded").order("id").range(from, to);
         if (accountId) q = q.eq("account_id", accountId);
-        if (opts.search) {
-          const amountFilter = conceptOrAmountFilter(opts.search);
-          q = amountFilter ? q.or(amountFilter) : q.ilike("concept", `%${opts.search}%`);
-        }
+        if (opts.search) q = q.or(movementSearchFilter(opts.search));
         return q;
       });
       if (error) throw error;

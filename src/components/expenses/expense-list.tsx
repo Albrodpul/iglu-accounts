@@ -18,6 +18,7 @@ import { CategoryTile } from "./category-picker";
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { isReservedCategoryName } from "@/lib/reserved-categories";
+import { NoteMatch } from "@/components/expenses/note-match";
 import { SwipeRow } from "@/components/ui/swipe-row";
 import { EmptyState } from "@/components/ui/empty-state";
 import { openAddMovement } from "@/lib/add-movement";
@@ -59,6 +60,8 @@ type Props = {
   gestureHint?: boolean;
   /** Floating shortcut back to the start of the list (today) after a long scroll. */
   backToStart?: boolean;
+  /** Active search: rows found by their note show the matching piece. */
+  searchQuery?: string;
   /**
    * Selection mode, owned by the parent so its filters can start it too. Passing
    * `onSelectingChange` is what makes the list selectable (long press on touch).
@@ -72,7 +75,7 @@ const plural = (count: number) => `${count} ${count === 1 ? "movimiento" : "movi
 const barButtonClass =
   "flex h-12 min-w-14 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg px-2 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent md:h-9 md:flex-row md:gap-1.5 md:px-3 md:text-xs";
 
-export function ExpenseList({ expenses, categories, sortable = true, externalSortAsc, showYear = false, hasInvestments = false, debtCategoryId = null, transferCategoryId = null, onMutated, stickyDayHeaders = false, collapseFuture = false, gestureHint = false, backToStart = false, selecting = false, onSelectingChange }: Props) {
+export function ExpenseList({ expenses, categories, sortable = true, externalSortAsc, showYear = false, hasInvestments = false, debtCategoryId = null, transferCategoryId = null, onMutated, stickyDayHeaders = false, collapseFuture = false, gestureHint = false, backToStart = false, searchQuery = "", selecting = false, onSelectingChange }: Props) {
   const [editingExpense, setEditingExpense] = useState<ExpenseWithCategory | null>(null);
   const [duplicatingExpense, setDuplicatingExpense] = useState<ExpenseWithCategory | null>(null);
   const [internalSortAsc, setInternalSortAsc] = useState(false);
@@ -372,6 +375,7 @@ export function ExpenseList({ expenses, categories, sortable = true, externalSor
                     <span className="ml-1.5 text-xs text-muted-foreground/70">· Efectivo</span>
                   )}
                 </p>
+                <NoteMatch expense={expense} query={searchQuery} />
               </div>
 
               <div className="flex items-center gap-1 shrink-0">

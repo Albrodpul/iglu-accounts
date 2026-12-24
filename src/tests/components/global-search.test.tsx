@@ -40,7 +40,7 @@ describe("global search", () => {
   afterEach(() => vi.useRealTimers());
 
   const type = (value: string) => {
-    fireEvent.change(screen.getByPlaceholderText("Concepto o importe"), { target: { value } });
+    fireEvent.change(screen.getByPlaceholderText("Concepto, nota o importe"), { target: { value } });
     act(() => void vi.advanceTimersByTime(300));
   };
 
@@ -71,6 +71,20 @@ describe("global search", () => {
     expect(screen.getByText("Mercadona")).toBeInTheDocument();
     expect(screen.queryByText("Buscando...")).not.toBeInTheDocument();
     await act(async () => next.resolve([]));
+  });
+
+  it("shows the piece of the note that matched", async () => {
+    mocks.searchExpenses.mockResolvedValueOnce([
+      { ...movement("1", "Seguro"), notes: "auto:recurring:r1\nPóliza nueva de Mapfre" },
+    ]);
+    render(<GlobalSearch open onOpenChange={() => {}} />);
+
+    type("mapfre");
+    await act(async () => {});
+
+    expect(screen.getByLabelText("Coincide en las notas")).toBeInTheDocument();
+    expect(screen.getByText("Mapfre").tagName).toBe("MARK");
+    expect(screen.queryByText(/auto:recurring/)).not.toBeInTheDocument();
   });
 
   it("shows the Preguntar tab when AI is enabled and renders structured answers", async () => {

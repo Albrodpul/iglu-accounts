@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { evaluateAmount, isSum, toAmountText } from "@/lib/amount-expression";
-import { matchesSearch, parseAmountQuery } from "@/lib/amount-search";
+import { matchesSearch, noteSnippet, parseAmountQuery } from "@/lib/amount-search";
 import {
   getPendingThisMonth,
   joinRecurringNotes,
@@ -62,6 +62,36 @@ describe("amount search", () => {
     expect(matchesSearch(seguro, "8")).toBe(false);
     expect(matchesSearch({ concept: "Bus 80", amount: -1.5 }, "80")).toBe(true); // concept still counts
     expect(matchesSearch(seguro, "")).toBe(true);
+  });
+});
+
+describe("search in notes", () => {
+  const sale = { concept: "Venta DRAM", amount: -10, notes: "Informe IBKR\nBroker: Robinhood, 80 títulos" };
+
+  it("matches text in the note, but not numbers", () => {
+    expect(matchesSearch(sale, "robinhood")).toBe(true);
+    expect(matchesSearch(sale, "80")).toBe(false);
+    expect(matchesSearch({ ...sale, notes: null }, "robinhood")).toBe(false);
+  });
+
+  it("ignores the internal tag of fixed movements", () => {
+    const fixed = { concept: "Luz", amount: -50, notes: "auto:recurring:r1\nSubió de precio" };
+    expect(matchesSearch(fixed, "auto")).toBe(false);
+    expect(matchesSearch(fixed, "subió")).toBe(true);
+  });
+
+  it("shows the text around the match only when the concept doesn't explain it", () => {
+    expect(noteSnippet(sale, "robinhood")).toEqual({
+      before: "Informe IBKR Broker: ",
+      match: "Robinhood",
+      after: ", 80 títulos",
+    });
+    expect(noteSnippet(sale, "dram")).toBeNull();
+    expect(noteSnippet({ concept: "x", notes: "a".repeat(100) + "KEY" + "b".repeat(100) }, "key")).toEqual({
+      before: "…" + "a".repeat(30),
+      match: "KEY",
+      after: "b".repeat(70) + "…",
+    });
   });
 });
 

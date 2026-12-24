@@ -199,6 +199,7 @@ export function ExpenseListAll({
             stickyDayHeaders
             gestureHint
             backToStart
+            searchQuery={debouncedSearch}
             // While searching, every match should be visible straight away.
             collapseFuture={!hasFilters}
             expenses={expenses}

@@ -320,7 +320,7 @@ export function Navbar({ accountName, accounts = [], currentAccountId = null, ca
           className="flex h-9 w-64 cursor-pointer items-center gap-2 rounded-lg border border-border/60 bg-muted/40 px-3 text-left text-sm text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground lg:w-80"
         >
           <Search className="h-4 w-4 shrink-0" />
-          <span className="truncate">Buscar concepto o importe</span>
+          <span className="truncate">Buscar movimientos</span>
         </button>
         {/* Once the page's own title has scrolled away, the bar says where you are. */}
         {sectionTitle && (

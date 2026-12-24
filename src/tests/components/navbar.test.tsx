@@ -89,7 +89,7 @@ describe("Navbar on desktop", () => {
     const user = userEvent.setup();
     render(<Navbar accountName="Casa" accounts={accounts} currentAccountId="home" />);
     expect(header()).not.toHaveTextContent("⌘K");
-    await user.click(within(header()).getByRole("button", { name: "Buscar concepto o importe" }));
+    await user.click(within(header()).getByRole("button", { name: "Buscar movimientos" }));
     expect(screen.getByTestId("search-dialog")).toBeInTheDocument();
   });
 

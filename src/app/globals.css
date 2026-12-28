@@ -216,7 +216,7 @@
   .dark .mobile-header {
     @apply border-border bg-card;
   }
-  .dark .mobile-nav {
+  .dark .mobile-nav-pill {
     @apply border-border bg-card/95;
   }
 

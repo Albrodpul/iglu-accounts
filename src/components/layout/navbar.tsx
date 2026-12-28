@@ -91,23 +91,22 @@ type Props = {
 type NavIcon = React.ComponentType<{ className?: string }>;
 
 const bottomNavItemClass =
-  "relative flex min-w-0 flex-col items-center gap-0.5 text-[11px] font-semibold tracking-tight transition-colors";
+  "flex h-13 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-full text-[11px] leading-none font-semibold tracking-tight transition-colors";
+const bottomNavItemColors = (isActive: boolean) => (isActive ? "bg-primary/15 text-primary" : "text-muted-foreground");
 
-function BottomNavContent({ label, icon: Icon, isActive }: { label: string; icon: NavIcon; isActive: boolean }) {
+function BottomNavContent({ label, icon: Icon }: { label: string; icon: NavIcon }) {
   return (
     <>
-      <span className={cn("flex h-7 w-11 items-center justify-center rounded-full transition-colors", isActive && "bg-primary/15")}>
-        <Icon className="size-5" />
-      </span>
-      {label}
+      <Icon className="size-5" />
+      <span className="whitespace-nowrap max-[359px]:text-[9px]">{label}</span>
     </>
   );
 }
 
 function NavItem({ href, label, icon, isActive }: { href: string; label: string; icon: NavIcon; isActive: boolean }) {
   return (
-    <Link href={href} aria-current={isActive ? "page" : undefined} className={cn(bottomNavItemClass, isActive ? "text-primary" : "text-muted-foreground")}>
-      <BottomNavContent label={label} icon={icon} isActive={isActive} />
+    <Link href={href} aria-current={isActive ? "page" : undefined} className={cn(bottomNavItemClass, bottomNavItemColors(isActive))}>
+      <BottomNavContent label={label} icon={icon} />
     </Link>
   );
 }
@@ -156,9 +155,9 @@ function NavActionItem({
   return (
     <button
       onClick={onClick}
-      className={cn(bottomNavItemClass, "cursor-pointer", isActive ? "text-primary" : "text-muted-foreground")}
+      className={cn(bottomNavItemClass, "cursor-pointer", bottomNavItemColors(isActive))}
     >
-      <BottomNavContent label={label} icon={icon} isActive={isActive} />
+      <BottomNavContent label={label} icon={icon} />
     </button>
   );
 }
@@ -391,28 +390,16 @@ export function Navbar({ accountName, accounts = [], currentAccountId = null, ca
         </div>
       )}
 
-      {/* Mobile bottom nav: a floating rounded bar with «Nuevo» in the centre (same
-          design as the bottom bar of the herrero app). */}
+      {/* Mobile bottom nav: a floating pill with the pages and, apart from it on the
+          right (under the thumb), the round button for a new movement. */}
       <nav
-        className="mobile-nav fixed inset-x-3 z-50 rounded-3xl border bg-card/95 shadow-[0_8px_30px_-6px_rgba(0,0,0,0.3)] backdrop-blur-md md:hidden"
+        className="mobile-nav fixed inset-x-3 z-50 flex items-center gap-2.5 md:hidden"
         style={{ bottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
       >
-        <div className="grid h-16 grid-cols-5 items-center px-1">
+        <div className="mobile-nav-pill flex h-16 min-w-0 flex-1 items-center rounded-full border bg-card/95 px-1.5 shadow-[0_8px_30px_-6px_rgba(0,0,0,0.3)] backdrop-blur-md">
           {navItemsLeft.map((item) => (
             <NavItem key={item.href} {...item} isActive={pathname.startsWith(item.href)} />
           ))}
-
-          <div className="flex justify-center">
-            <button
-              onClick={() => setAddOpen(true)}
-              // A slight top-to-bottom gradient and a light inner edge give it volume; a tight
-              // neutral shadow lifts it off the bar without the blurry coloured glow.
-              className="-mt-8 flex size-14 cursor-pointer items-center justify-center rounded-full bg-linear-to-b from-primary to-[color-mix(in_oklab,var(--primary)_78%,black)] text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_6px_14px_-4px_rgba(15,23,42,0.45),0_2px_4px_rgba(15,23,42,0.2)] transition-[transform,box-shadow] duration-150 active:scale-95 active:shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_2px_6px_-2px_rgba(15,23,42,0.4)]"
-              aria-label="Nuevo movimiento"
-            >
-              <Plus className="size-6 stroke-[2.5]" />
-            </button>
-          </div>
 
           {mobileRightItems.map((item) => (
             <NavItem key={item.href} {...item} isActive={pathname.startsWith(item.href)} />
@@ -425,6 +412,16 @@ export function Navbar({ accountName, accounts = [], currentAccountId = null, ca
             isActive={moreSheetRoutes.some((route) => pathname.startsWith(route))}
           />
         </div>
+
+        <button
+          type="button"
+          onClick={() => setAddOpen(true)}
+          // A slight top-to-bottom gradient and a light inner edge give it volume.
+          className="flex size-16 shrink-0 cursor-pointer items-center justify-center rounded-full bg-linear-to-b from-primary to-[color-mix(in_oklab,var(--primary)_78%,black)] text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_8px_24px_-6px_rgba(15,23,42,0.45)] transition-transform duration-150 active:scale-95"
+          aria-label="Nuevo movimiento"
+        >
+          <Plus className="size-7 stroke-[2.5]" />
+        </button>
       </nav>
 
       {/* Mobile menu: everything that isn't in the bottom bar, in one place. */}

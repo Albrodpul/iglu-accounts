@@ -515,7 +515,7 @@ export function ExpenseList({ expenses, categories, sortable = true, externalSor
             const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
             listStartRef.current?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
           }}
-          className="fixed bottom-[calc(104px+env(safe-area-inset-bottom))] right-4 z-40 flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-4 text-sm font-semibold shadow-lg md:bottom-28 md:right-8"
+          className="fixed bottom-[calc(92px+env(safe-area-inset-bottom))] right-4 z-40 flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-4 text-sm font-semibold shadow-lg md:bottom-28 md:right-8"
         >
           <ArrowUp className="h-4 w-4" />
           {/* "Hoy" when the list starts at the present (latest day is this month). */}

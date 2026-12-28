@@ -120,6 +120,15 @@ describe("Navbar on phones", () => {
     expect(screen.getByTestId("search-dialog")).toBeInTheDocument();
   });
 
+  it("keeps the new-movement button last, apart from the pages", async () => {
+    const user = userEvent.setup();
+    render(<Navbar accountName="Casa" accounts={accounts} currentAccountId="home" hasInvestments />);
+    const add = within(bottomNav()).getByRole("button", { name: "Nuevo movimiento" });
+    expect(bottomNav().lastElementChild).toBe(add);
+    await user.click(add);
+    expect(screen.getByTestId("add-dialog")).toBeInTheDocument();
+  });
+
   it("opens the menu on the account, without the backup, with one theme switch", async () => {
     const user = userEvent.setup();
     render(<Navbar accountName="Casa" accounts={accounts} currentAccountId="home" hasInvestments />);

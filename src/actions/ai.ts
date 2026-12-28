@@ -9,6 +9,8 @@ import { getCategories, getDebtCategoryId, getTransferCategoryId } from "./categ
 import { getInvestmentSummary } from "./investments";
 import { getRecurringExpenses } from "./recurring";
 import { askGeminiJson, AiQueryError, isAiConfigured } from "@/lib/ai/gemini";
+import { MODELS, storedOrDefault, type ModelChoice } from "@/lib/ai/models";
+import { getServiceDb } from "@/lib/db/service";
 import {
   buildAnswerSystemPrompt,
   buildPlannerSystemPrompt,
@@ -31,6 +33,15 @@ const summaryResponseSchema = z.object({
 
 export async function isAiEnabled(): Promise<boolean> {
   return isAiConfigured();
+}
+
+/** The models picked by the daily exam; the built-in ones if they can't be read. */
+async function currentModels(): Promise<ModelChoice[]> {
+  try {
+    return storedOrDefault((await getServiceDb().aiModels.find())?.models);
+  } catch {
+    return MODELS;
+  }
 }
 
 function normalize(text: string): string {
@@ -419,7 +430,7 @@ export async function askFinanceQuestion(
   }
 
   try {
-    const [accountId, categories, periods, debtCategoryId, transferCategoryId, hasInvestments] =
+    const [accountId, categories, periods, debtCategoryId, transferCategoryId, hasInvestments, models] =
       await Promise.all([
         getSelectedAccountId(),
         getCategories(),
@@ -427,6 +438,7 @@ export async function askFinanceQuestion(
         getDebtCategoryId(),
         getTransferCategoryId(),
         hasInvestmentsEnabled(),
+        currentModels(),
       ]);
 
     const plannerPrompt = buildPlannerSystemPrompt({
@@ -436,7 +448,7 @@ export async function askFinanceQuestion(
       hasInvestments,
     });
 
-    const planned = await askGeminiJson(trimmed, { systemInstruction: plannerPrompt });
+    const planned = await askGeminiJson(trimmed, { systemInstruction: plannerPrompt, models });
     const parsedPlan = queryPlanSchema.safeParse(planned.json);
     if (!parsedPlan.success) {
       return { error: "No entendí bien la pregunta. Prueba a formularla de otra forma." };
@@ -456,7 +468,7 @@ export async function askFinanceQuestion(
       try {
         const phrasing = await askGeminiJson(
           `Pregunta del usuario: ${trimmed}\nDatos exactos calculados: ${JSON.stringify(facts)}`,
-          { systemInstruction: buildAnswerSystemPrompt() },
+          { systemInstruction: buildAnswerSystemPrompt(), models },
         );
         const parsedSummary = summaryResponseSchema.safeParse(phrasing.json);
         if (parsedSummary.success) {

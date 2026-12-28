@@ -9,6 +9,7 @@ import { createInvestmentsRepo } from "./investments";
 import { createNotificationsRepo } from "./notifications";
 import { createPasskeysRepo } from "./passkeys";
 import { createUserPreferencesRepo } from "./user-preferences";
+import { createAiModelsRepo } from "./ai-models";
 
 export const getDb = cache(async () => {
   const client = await createClient();
@@ -37,6 +38,7 @@ export function getServiceDb() {
     notifications: createNotificationsRepo(client),
     passkeys: createPasskeysRepo(client),
     userPreferences: createUserPreferencesRepo(client),
+    aiModels: createAiModelsRepo(client),
   };
 }
 

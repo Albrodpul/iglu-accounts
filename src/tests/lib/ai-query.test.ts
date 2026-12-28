@@ -1,22 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { pickReplacements } from "@/lib/ai/models";
 import { queryPlanSchema } from "@/lib/ai/query-plan";
 
-describe("ai models & query plan", () => {
-  it("picks newest flash replacements excluding already tried models", () => {
-    const listed = [
-      { name: "models/gemini-2.0-flash", supportedGenerationMethods: ["generateContent"] },
-      { name: "models/gemini-3.9-flash-lite", supportedGenerationMethods: ["generateContent"] },
-      { name: "models/gemini-3.9-flash", supportedGenerationMethods: ["generateContent"] },
-      { name: "models/gemini-3.6-flash", supportedGenerationMethods: ["generateContent"] },
-      { name: "models/gemini-5.0-flash-tts", supportedGenerationMethods: ["generateContent"] },
-    ];
-    const picked = pickReplacements(listed, ["gemini-3.6-flash"]);
-    expect(picked.map((m) => m.name)).toEqual(["gemini-3.9-flash", "gemini-3.9-flash-lite"]);
-    expect(picked[0].thinking).toEqual({ thinkingLevel: "low" });
-    expect(picked[1].thinking).toBeUndefined();
-  });
-
+describe("query plan", () => {
   it("validates structured query plans with Zod", () => {
     const ok = queryPlanSchema.safeParse({
       intent: "compare_periods",

@@ -9,6 +9,10 @@
     {
       "path": "/api/cron/monthly-returns",
       "schedule": "0 8 1 * *"
+    },
+    {
+      "path": "/api/cron/ai-models",
+      "schedule": "30 18 * * *"
     }
   ]
 }
